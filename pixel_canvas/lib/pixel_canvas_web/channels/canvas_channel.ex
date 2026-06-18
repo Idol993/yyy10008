@@ -241,9 +241,28 @@ defmodule PixelCanvasWeb.CanvasChannel do
 
   # ===== 内部函数 =====
 
-  defp build_op(x, y, color, user_id, _vc) when is_integer(x) and is_integer(y) do
-    ts = System.system_time(:millisecond)
-    op_id = :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
+  defp build_op(x, y, color, user_id, payload) do
+    ts = case is_map(payload) and Map.get(payload, "timestamp") do
+      nil -> System.system_time(:millisecond)
+      t when is_integer(t) -> t
+      _ -> System.system_time(:millisecond)
+    end
+
+    op_id = case is_map(payload) and Map.get(payload, "op_id") do
+      nil -> :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
+      id when is_binary(id) and byte_size(id) > 0 -> id
+      _ -> :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
+    end
+
+    client_vc = case is_map(payload) and Map.get(payload, "vector_clock") do
+      vc when is_map(vc) ->
+        Map.new(vc, fn {k, v} -> {to_string(k), if is_integer(v), do: v, else: 0} end)
+      _ ->
+        %{}
+    end
+
+    # 确保用户自己的vc至少是1
+    user_vc = Map.put_new(client_vc, user_id, 1)
 
     %{
       type: :set_pixel,
@@ -252,12 +271,9 @@ defmodule PixelCanvasWeb.CanvasChannel do
       color: color,
       user_id: user_id,
       timestamp: ts,
-      vector_clock: %{user_id => 1},
+      vector_clock: user_vc,
       op_id: op_id
     }
-  end
-  defp build_op(_, _, _, user_id, _) do
-    build_op(0, 0, "#000000", user_id, %{})
   end
 
   defp broadcast_op(canvas_id, op) do
