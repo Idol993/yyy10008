@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  pixel1:
+    build: .
+    hostname: pixel1
+    environment:
+      - RELEASE_NODE=pixel1@pixel1
+      - COOKIE=pixel_canvas_secret
+    ports:
+      - "4000:4000"
+    networks:
+      - pixelnet
+    restart: unless-stopped
+
+  pixel2:
+    build: .
+    hostname: pixel2
+    environment:
+      - RELEASE_NODE=pixel2@pixel2
+      - COOKIE=pixel_canvas_secret
+    ports:
+      - "4001:4000"
+    networks:
+      - pixelnet
+    restart: unless-stopped
+
+networks:
+  pixelnet:
+    driver: bridge
