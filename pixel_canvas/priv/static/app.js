@@ -304,10 +304,11 @@ class PixelSyncClient {
     this.maxReconnectDelay = 30000;
     this._reconnectTimer = null;
     this._destroyed = false;
+    this._manualDisconnect = false;
 
     this.opQueue = new OpQueue();
     this._sendTimer = null;
-    this._sendInterval = 33; // ~30 FPS send rate
+    this._sendInterval = 33;
 
     this.userCount = 0;
 
@@ -322,13 +323,18 @@ class PixelSyncClient {
     this._lastRenderMs = 0;
 
     this._msgRef = 1;
-    this._pendingRefs = new Map(); // ref -> { opIds, resolve }
+    this._pendingRefs = new Map();
     this._joinRef = null;
 
-    // 启动发送循环
-    this._startSendLoop();
+    // Undo/Redo
+    this._undoStack = [];
+    this._redoStack = [];
+    this._maxUndo = 200;
 
-    // 启动渲染循环
+    // 房间管理
+    this._recentRooms = this._loadRecentRooms();
+
+    this._startSendLoop();
     this._startRenderLoop();
   }
 
@@ -682,12 +688,11 @@ class PixelSyncClient {
       vector_clock: { ...this.vectorClock.clock }
     };
 
-    // 本地立即绘制
     const didRender = this._localApply(op);
     if (!didRender) return false;
 
-    // 加入队列
     this.opQueue.enqueue(op);
+    this._pushUndo([op]);
     this._scheduleSend();
     this._triggerRender();
 
@@ -719,6 +724,7 @@ class PixelSyncClient {
 
     if (batch.length > 0) {
       this.opQueue.enqueueBatch(batch);
+      this._pushUndo(batch);
       this._scheduleSend();
       this._triggerRender();
     }
@@ -749,10 +755,270 @@ class PixelSyncClient {
 
     if (ops.length > 0) {
       this.opQueue.enqueueBatch(ops);
+      this._pushUndo(ops);
       this._scheduleSend();
       this._triggerRender();
     }
     return ops.length;
+  }
+
+  // --- 区域操作：复制、移动、粘贴 ---
+  // 读取选区像素数据 (返回 [{x, y, color}...])
+  readRegion(x1, y1, x2, y2) {
+    const sx = Math.max(0, Math.min(x1, x2));
+    const sy = Math.max(0, Math.min(y1, y2));
+    const ex = Math.min(1000, Math.max(x1, x2));
+    const ey = Math.min(1000, Math.max(y1, y2));
+    const result = [];
+    for (let y = sy; y < ey; y++) {
+      for (let x = sx; x < ex; x++) {
+        const info = this.renderer.getPixelInfo
+              ? this.renderer.getPixelInfo(x, y)
+              : null;
+        if (info && !(info.r === 255 && info.g === 255 && info.b === 255)) {
+          const hex = '#' + [info.r, info.g, info.b].map(c => c.toString(16).padStart(2,'0')).join('');
+          result.push({ x, y, color: hex });
+        }
+      }
+    }
+    return result;
+  }
+
+  // 粘贴像素列表到偏移位置 (dx, dy 为偏移量)
+  pasteRegion(pixels, dx, dy) {
+    if (!pixels || pixels.length === 0) return 0;
+    const ops = [];
+    for (const p of pixels) {
+      const nx = p.x + dx;
+      const ny = p.y + dy;
+      if (nx < 0 || nx >= 1000 || ny < 0 || ny >= 1000) continue;
+      this.vectorClock.increment(this.userId);
+      const op = {
+        type: 'set_pixel',
+        x: nx, y: ny,
+        color: p.color,
+        user_id: this.userId,
+        timestamp: Date.now(),
+        vector_clock: { ...this.vectorClock.clock }
+      };
+      this._localApply(op);
+      ops.push(op);
+    }
+    if (ops.length > 0) {
+      this.opQueue.enqueueBatch(ops);
+      this._pushUndo(ops);
+      this._scheduleSend();
+      this._triggerRender();
+    }
+    return ops.length;
+  }
+
+  // 移动区域: 复制到新位置 + 清除旧位置
+  moveRegion(srcPixels, dx, dy) {
+    if (!srcPixels || srcPixels.length === 0) return 0;
+    const ops = [];
+    const bgColor = '#ffffff';
+
+    // 先清除源区域
+    for (const p of srcPixels) {
+      this.vectorClock.increment(this.userId);
+      const op = {
+        type: 'set_pixel',
+        x: p.x, y: p.y,
+        color: bgColor,
+        user_id: this.userId,
+        timestamp: Date.now(),
+        vector_clock: { ...this.vectorClock.clock }
+      };
+      this._localApply(op);
+      ops.push(op);
+    }
+
+    // 再写入目标区域
+    for (const p of srcPixels) {
+      const nx = p.x + dx;
+      const ny = p.y + dy;
+      if (nx < 0 || nx >= 1000 || ny < 0 || ny >= 1000) continue;
+      this.vectorClock.increment(this.userId);
+      const op = {
+        type: 'set_pixel',
+        x: nx, y: ny,
+        color: p.color,
+        user_id: this.userId,
+        timestamp: Date.now(),
+        vector_clock: { ...this.vectorClock.clock }
+      };
+      this._localApply(op);
+      ops.push(op);
+    }
+
+    if (ops.length > 0) {
+      this.opQueue.enqueueBatch(ops);
+      this._pushUndo(ops);
+      this._scheduleSend();
+      this._triggerRender();
+    }
+    return ops.length;
+  }
+
+  // --- 个人撤销 / 重做 ---
+  _pushUndo(ops) {
+    // 每次用户操作入栈时，保存操作的"反向"信息 (撤销时用)
+    this._undoStack.push({
+      ops: ops.map(o => ({ ...o })),
+      timestamp: Date.now()
+    });
+    if (this._undoStack.length > this._maxUndo) {
+      this._undoStack.shift();
+    }
+    // 新操作清空redo栈
+    this._redoStack = [];
+  }
+
+  canUndo() { return this._undoStack.length > 0; }
+  canRedo() { return this._redoStack.length > 0; }
+  undoCount() { return this._undoStack.length; }
+  redoCount() { return this._redoStack.length; }
+
+  undo() {
+    if (!this.canUndo()) return false;
+    const entry = this._undoStack.pop();
+
+    // 生成"反向"操作：把被撤销的像素恢复到之前的状态
+    // 之前的状态需要从渲染器读取
+    const reverseOps = [];
+    for (const op of entry.ops) {
+      const prevInfo = this.renderer.getPixelInfo
+        ? this.renderer.getPixelInfo(op.x, op.y)
+        : null;
+      const prevColor = prevInfo
+        ? '#' + [prevInfo.r, prevInfo.g, prevInfo.b].map(c => c.toString(16).padStart(2,'0')).join('')
+        : '#ffffff';
+
+      this.vectorClock.increment(this.userId);
+      const revOp = {
+        type: 'set_pixel',
+        x: op.x,
+        y: op.y,
+        color: prevColor,
+        user_id: this.userId,
+        timestamp: Date.now(),
+        vector_clock: { ...this.vectorClock.clock },
+        _isUndo: true
+      };
+      this._localApply(revOp);
+      reverseOps.push(revOp);
+    }
+
+    if (reverseOps.length > 0) {
+      this.opQueue.enqueueBatch(reverseOps);
+      this._scheduleSend();
+      this._triggerRender();
+    }
+
+    this._redoStack.push(entry);
+    return true;
+  }
+
+  redo() {
+    if (!this.canRedo()) return false;
+    const entry = this._redoStack.pop();
+
+    // 重做：重新执行原始操作
+    const redoOps = [];
+    for (const op of entry.ops) {
+      this.vectorClock.increment(this.userId);
+      const redoOp = {
+        type: 'set_pixel',
+        x: op.x,
+        y: op.y,
+        color: op.color,
+        user_id: this.userId,
+        timestamp: Date.now(),
+        vector_clock: { ...this.vectorClock.clock },
+        _isRedo: true
+      };
+      this._localApply(redoOp);
+      redoOps.push(redoOp);
+    }
+
+    if (redoOps.length > 0) {
+      this.opQueue.enqueueBatch(redoOps);
+      this._scheduleSend();
+      this._triggerRender();
+    }
+
+    this._undoStack.push(entry);
+    return true;
+  }
+
+  // --- 房间管理 ---
+  _loadRecentRooms() {
+    try {
+      return JSON.parse(localStorage.getItem('pixel_canvas_recent_rooms') || '[]');
+    } catch { return []; }
+  }
+
+  _saveRecentRooms() {
+    try {
+      localStorage.setItem('pixel_canvas_recent_rooms', JSON.stringify(this._recentRooms));
+    } catch {}
+  }
+
+  getRecentRooms() { return [...this._recentRooms]; }
+
+  switchRoom(newCanvasId) {
+    if (newCanvasId === this.canvasId) return;
+    const oldId = this.canvasId;
+
+    // 保存当前房间到最近列表
+    this._addRecentRoom(oldId);
+
+    // 断开旧房间
+    this.disconnect();
+
+    // 重置所有状态
+    this.canvasId = newCanvasId;
+    this.opQueue = new OpQueue();
+    this._undoStack = [];
+    this._redoStack = [];
+    this.vectorClock = new VectorClock();
+    this.serverVC = new VectorClock();
+    this.userCount = 0;
+    this._pendingRefs.clear();
+    this._joinRef = null;
+
+    // 重置渲染器到全白
+    if (this.renderer.reset) this.renderer.reset();
+    this._triggerRender();
+
+    // 保存新房间到最近列表
+    this._addRecentRoom(newCanvasId);
+
+    // 连接新房间
+    this._manualDisconnect = false;
+    this._destroyed = false;
+    this.connect();
+  }
+
+  createRoom() {
+    const id = 'canvas_' + Date.now().toString(36) + '_' +
+      Array.from(crypto.getRandomValues(new Uint8Array(4)))
+        .map(b => b.toString(16).padStart(2, '0')).join('');
+    this.switchRoom(id);
+    return id;
+  }
+
+  getShareLink() {
+    const base = window.location.origin + window.location.pathname;
+    return `${base}?room=${encodeURIComponent(this.canvasId)}`;
+  }
+
+  _addRecentRoom(roomId) {
+    this._recentRooms = this._recentRooms.filter(r => r.id !== roomId);
+    this._recentRooms.unshift({ id: roomId, ts: Date.now() });
+    if (this._recentRooms.length > 10) this._recentRooms.length = 10;
+    this._saveRecentRooms();
   }
 
   _localApply(op) {
@@ -974,11 +1240,14 @@ class PixelSyncClient {
     return {
       connected: this.connected,
       userId: this.userId,
+      canvasId: this.canvasId,
       pendingOps: this.opQueue.pendingCount(),
       vectorClock: this.vectorClock.toJSON(),
       serverVectorClock: this.serverVC.toJSON(),
       userCount: this.userCount,
-      lastRenderMs: this._lastRenderMs
+      lastRenderMs: this._lastRenderMs,
+      undoCount: this.undoCount(),
+      redoCount: this.redoCount()
     };
   }
 }

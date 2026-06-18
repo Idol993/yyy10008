@@ -16,168 +16,100 @@
       align-items: center;
       padding: 16px;
     }
-    h1 {
-      font-size: 20px;
-      margin-bottom: 12px;
-      color: #4ade80;
-      font-weight: 600;
-    }
+    h1 { font-size: 20px; margin-bottom: 12px; color: #4ade80; font-weight: 600; }
     .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin-bottom: 12px;
-      padding: 12px 16px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 10px;
-      width: 100%;
-      max-width: 1040px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin-bottom: 12px; padding: 12px 16px;
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      width: 100%; max-width: 1040px;
     }
     .tool-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 8px;
-      border-right: 1px solid #334155;
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 8px; border-right: 1px solid #334155;
     }
     .tool-group:last-child { border-right: none; }
     .tool-group label { font-size: 13px; color: #94a3b8; }
     #color-picker {
-      width: 36px; height: 36px;
-      border: 2px solid #475569;
-      border-radius: 6px;
-      background: none;
-      cursor: pointer;
-      padding: 2px;
+      width: 36px; height: 36px; border: 2px solid #475569;
+      border-radius: 6px; background: none; cursor: pointer; padding: 2px;
     }
     #brush-size { width: 90px; }
     .tool-btn {
-      padding: 6px 14px;
-      background: #334155;
-      color: #e2e8f0;
-      border: 1px solid #475569;
-      border-radius: 6px;
-      font-size: 13px;
-      cursor: pointer;
-      transition: all 0.15s;
+      padding: 6px 14px; background: #334155; color: #e2e8f0;
+      border: 1px solid #475569; border-radius: 6px; font-size: 13px;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
     }
     .tool-btn:hover { background: #475569; }
-    .tool-btn.active {
-      background: #22c55e;
-      border-color: #22c55e;
-      color: #fff;
-    }
-    .tool-btn.danger {
-      background: #7f1d1d;
-      border-color: #991b1b;
-      color: #fecaca;
-    }
+    .tool-btn.active { background: #22c55e; border-color: #22c55e; color: #fff; }
+    .tool-btn.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
     .tool-btn.danger:hover { background: #991b1b; }
+    .tool-btn:disabled { opacity: 0.4; cursor: default; }
     .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500;
     }
     .status-badge.online { background: #064e3b; color: #6ee7b7; }
     .status-badge.offline { background: #7f1d1d; color: #fca5a5; }
     .status-badge.connecting { background: #713f12; color: #fcd34d; }
     .status-dot {
-      width: 8px; height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      animation: pulse 2s infinite;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: currentColor; animation: pulse 2s infinite;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
     .stat-item {
-      font-size: 12px;
-      color: #94a3b8;
-      padding: 4px 8px;
-      background: #0f172a;
-      border-radius: 6px;
+      font-size: 12px; color: #94a3b8; padding: 4px 8px;
+      background: #0f172a; border-radius: 6px;
     }
     .stat-item b { color: #e2e8f0; font-weight: 600; }
     #canvas-wrapper {
-      position: relative;
-      border: 2px solid #334155;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fff;
+      position: relative; border: 2px solid #334155; border-radius: 8px;
+      overflow: hidden; background: #fff;
       box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-      max-width: 100%;
-      touch-action: none;
+      max-width: 100%; touch-action: none;
     }
     #pixel-canvas {
-      display: block;
-      cursor: crosshair;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-    }
-    #canvas-wrapper.zoom-2x #pixel-canvas {
-      width: 1000px;
-      height: 1000px;
+      display: block; cursor: crosshair;
+      image-rendering: pixelated; image-rendering: crisp-edges;
     }
     .zoom-controls {
-      position: absolute;
-      bottom: 12px;
-      right: 12px;
-      display: flex;
-      gap: 4px;
-      background: rgba(15, 23, 42, 0.85);
-      padding: 4px;
-      border-radius: 8px;
-      backdrop-filter: blur(4px);
+      position: absolute; bottom: 12px; right: 12px;
+      display: flex; gap: 4px; background: rgba(15, 23, 42, 0.85);
+      padding: 4px; border-radius: 8px; backdrop-filter: blur(4px);
     }
     .zoom-btn {
-      width: 32px; height: 32px;
-      background: #334155;
-      color: #e2e8f0;
-      border: none;
-      border-radius: 4px;
-      font-size: 16px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 32px; height: 32px; background: #334155; color: #e2e8f0;
+      border: none; border-radius: 4px; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
     }
     .zoom-btn:hover { background: #475569; }
     .coordinates {
-      position: absolute;
-      top: 12px; left: 12px;
-      background: rgba(15, 23, 42, 0.85);
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-family: monospace;
-      color: #6ee7b7;
-      pointer-events: none;
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(15, 23, 42, 0.85); padding: 6px 10px;
+      border-radius: 6px; font-size: 12px; font-family: monospace;
+      color: #6ee7b7; pointer-events: none;
     }
+    #selection-overlay {
+      position: absolute; border: 2px dashed #22c55e;
+      background: rgba(34, 197, 94, 0.08); pointer-events: none;
+      display: none; z-index: 10;
+    }
+    .selection-actions {
+      position: absolute; display: none; gap: 4px; z-index: 11;
+    }
+    .selection-actions .sel-btn {
+      padding: 4px 10px; background: #1e293b; color: #e2e8f0;
+      border: 1px solid #475569; border-radius: 4px; font-size: 12px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .selection-actions .sel-btn:hover { background: #334155; }
     .toast-container {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      z-index: 1000;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      position: fixed; top: 20px; right: 20px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .toast {
-      padding: 10px 16px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-left: 4px solid #3b82f6;
-      border-radius: 8px;
-      font-size: 13px;
-      animation: slideIn 0.3s ease;
-      max-width: 320px;
+      padding: 10px 16px; background: #1e293b; border: 1px solid #334155;
+      border-left: 4px solid #3b82f6; border-radius: 8px; font-size: 13px;
+      animation: slideIn 0.3s ease; max-width: 320px;
     }
     .toast.warning { border-left-color: #f59e0b; }
     .toast.error { border-left-color: #ef4444; }
@@ -186,15 +118,36 @@
       from { transform: translateX(100%); opacity: 0; }
       to { transform: translateX(0); opacity: 1; }
     }
-    .user-info {
-      font-size: 12px;
-      color: #94a3b8;
+    .user-info { font-size: 12px; color: #94a3b8; }
+    .user-info span { color: #6ee7b7; font-family: monospace; font-size: 11px; }
+
+    .room-panel {
+      position: fixed; top: 0; right: -360px; width: 340px; height: 100%;
+      background: #1e293b; border-left: 1px solid #334155; z-index: 500;
+      transition: right 0.3s ease; padding: 20px; overflow-y: auto;
     }
-    .user-info span {
-      color: #6ee7b7;
-      font-family: monospace;
-      font-size: 11px;
+    .room-panel.open { right: 0; }
+    .room-panel h3 { color: #4ade80; margin-bottom: 16px; font-size: 16px; }
+    .room-panel .close-btn {
+      position: absolute; top: 12px; right: 12px; background: none;
+      border: none; color: #94a3b8; font-size: 20px; cursor: pointer;
     }
+    .room-panel .close-btn:hover { color: #e2e8f0; }
+    .room-item {
+      padding: 10px 12px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 8px; margin-bottom: 8px; cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .room-item:hover { border-color: #22c55e; }
+    .room-item.current { border-color: #22c55e; background: #064e3b; }
+    .room-item .room-id { font-family: monospace; font-size: 13px; color: #6ee7b7; }
+    .room-item .room-time { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .room-input-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .room-input-row input {
+      flex: 1; padding: 8px 12px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 6px; color: #e2e8f0; font-size: 13px;
+    }
+    .room-input-row input:focus { outline: none; border-color: #22c55e; }
   </style>
 </head>
 <body>
@@ -214,7 +167,13 @@
 
     <div class="tool-group">
       <button class="tool-btn active" data-tool="pen">✏️ 画笔</button>
-      <button class="tool-btn" data-tool="fill">⬜ 填充矩形</button>
+      <button class="tool-btn" data-tool="fill">⬜ 填充</button>
+      <button class="tool-btn" data-tool="select">🔲 选区</button>
+    </div>
+
+    <div class="tool-group">
+      <button class="tool-btn" id="undo-btn" disabled title="Ctrl+Z">↩ 撤销</button>
+      <button class="tool-btn" id="redo-btn" disabled title="Ctrl+Y">↪ 重做</button>
     </div>
 
     <div class="tool-group">
@@ -232,20 +191,46 @@
     <div class="tool-group">
       <button class="tool-btn danger" id="clear-btn">🧹 清空本地</button>
       <button class="tool-btn" id="reconnect-btn">🔄 重连</button>
+      <button class="tool-btn" id="room-btn">🏠 房间</button>
     </div>
 
     <div class="tool-group">
-      <div class="user-info">你的ID: <span id="user-id">--</span></div>
+      <div class="user-info">ID: <span id="user-id">--</span></div>
     </div>
   </div>
 
   <div id="canvas-wrapper" style="width: 1000px; height: 1000px;">
     <canvas id="pixel-canvas" width="1000" height="1000"></canvas>
     <div class="coordinates" id="coords">X: --  Y: --</div>
+    <div id="selection-overlay"></div>
+    <div class="selection-actions" id="sel-actions">
+      <button class="sel-btn" id="sel-copy">📋 复制</button>
+      <button class="sel-btn" id="sel-move">✋ 移动</button>
+      <button class="sel-btn" id="sel-paste">📌 粘贴</button>
+      <button class="sel-btn" id="sel-cancel">✕ 取消</button>
+    </div>
     <div class="zoom-controls">
       <button class="zoom-btn" id="zoom-out">−</button>
       <button class="zoom-btn" id="zoom-reset">1:1</button>
       <button class="zoom-btn" id="zoom-in">+</button>
+    </div>
+  </div>
+
+  <div class="room-panel" id="room-panel">
+    <button class="close-btn" id="room-close">✕</button>
+    <h3>🏠 房间管理</h3>
+    <div class="room-input-row">
+      <input type="text" id="room-input" placeholder="输入房间ID加入...">
+      <button class="tool-btn" id="room-join">加入</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <button class="tool-btn" id="room-create" style="flex:1;">➕ 新建房间</button>
+      <button class="tool-btn" id="room-share" style="flex:1;">🔗 分享链接</button>
+    </div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:8px;">最近进入的房间:</div>
+    <div id="room-list"></div>
+    <div style="margin-top:16px;font-size:12px;color:#64748b;">
+      当前房间: <span id="current-room-id" style="color:#6ee7b7;font-family:monospace;">--</span>
     </div>
   </div>
 
@@ -254,26 +239,24 @@
   <script src="/app.js"></script>
   <script src="/pixel_renderer.js"></script>
   <script>
-    // 主入口 - 页面加载完成后自动启动
     (async function() {
       const canvas = document.getElementById('pixel-canvas');
       const ctx = canvas.getContext('2d');
-
-      // 初始化为白色
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 等待 WASM 或 JS fallback 就绪
+      // 从URL参数读取房间
+      const urlParams = new URLSearchParams(window.location.search);
+      const initialRoom = urlParams.get('room') || 'main';
+
       let renderer;
       if (window.PixelCanvasJS) {
         renderer = new PixelCanvasJS();
-        console.log('[Render] Using JS renderer (fallback)');
       } else {
-        // CRDT LWW 渲染器 - 每个像素存颜色+时间戳，裁决后才更新
         renderer = {
-          _data: null,          // Uint8ClampedArray - RGBA像素数据
-          _timestamps: null,    // Float64Array - 每个像素最后修改时间戳
-          _userIds: new Map(),  // Map<index, string> - 非白像素的userId
+          _data: null,
+          _timestamps: null,
+          _userIds: new Map(),
           _dirty: true,
           _width: 1000,
           _height: 1000,
@@ -282,13 +265,10 @@
             const size = this._width * this._height;
             this._data = new Uint8ClampedArray(size * 4);
             this._timestamps = new Float64Array(size);
-            // 初始全部白色
             for (let i = 0; i < size; i++) {
               const idx = i * 4;
-              this._data[idx] = 255;
-              this._data[idx+1] = 255;
-              this._data[idx+2] = 255;
-              this._data[idx+3] = 255;
+              this._data[idx] = 255; this._data[idx+1] = 255;
+              this._data[idx+2] = 255; this._data[idx+3] = 255;
               this._timestamps[i] = 0;
             }
             this._userIds.clear();
@@ -297,12 +277,10 @@
 
           _idx(x, y) { return y * this._width + x; },
 
-          // LWW 裁决: 新时间戳赢，时间戳相同则 user_id 字典序大的赢
           _shouldApply(idx, ts, userId) {
             const curTs = this._timestamps[idx];
             if (ts > curTs) return true;
             if (ts < curTs) return false;
-            // 时间戳相同 -> user_id 字典序大的赢
             const curUid = this._userIds.get(idx) || '';
             return userId > curUid;
           },
@@ -310,10 +288,8 @@
           _applyPixel(idx, colorRgb, ts, userId) {
             this._timestamps[idx] = ts;
             const p = idx * 4;
-            this._data[p] = colorRgb[0];
-            this._data[p+1] = colorRgb[1];
-            this._data[p+2] = colorRgb[2];
-            this._data[p+3] = 255;
+            this._data[p] = colorRgb[0]; this._data[p+1] = colorRgb[1];
+            this._data[p+2] = colorRgb[2]; this._data[p+3] = 255;
             if (colorRgb[0] === 255 && colorRgb[1] === 255 && colorRgb[2] === 255) {
               this._userIds.delete(idx);
             } else {
@@ -369,26 +345,15 @@
           _parseColor(hex) {
             const h = (hex || '#000').replace('#', '');
             if (h.length === 3) {
-              return [
-                parseInt(h[0] + h[0], 16),
-                parseInt(h[1] + h[1], 16),
-                parseInt(h[2] + h[2], 16)
-              ];
+              return [parseInt(h[0]+h[0],16), parseInt(h[1]+h[1],16), parseInt(h[2]+h[2],16)];
             }
-            return [
-              parseInt(h.substring(0,2), 16) || 0,
-              parseInt(h.substring(2,4), 16) || 0,
-              parseInt(h.substring(4,6), 16) || 0
-            ];
+            return [parseInt(h.substring(0,2),16)||0, parseInt(h.substring(2,4),16)||0, parseInt(h.substring(4,6),16)||0];
           },
 
           load_full_snapshot(pixels) {
             if (pixels && pixels.length >= this._data.length) {
-              this._data.set(pixels);
-              this._timestamps.fill(0);
-              this._userIds.clear();
-              this._dirty = true;
-              return true;
+              this._data.set(pixels); this._timestamps.fill(0);
+              this._userIds.clear(); this._dirty = true; return true;
             }
             return false;
           },
@@ -398,34 +363,24 @@
               const ds = new DecompressionStream('deflate');
               const blob = new Blob([compressedUint8]);
               const reader = blob.stream().pipeThrough(ds).getReader();
-              const chunks = [];
-              let totalLen = 0;
+              const chunks = []; let totalLen = 0;
               while (true) {
                 const { value, done } = await reader.read();
-                if (done) break;
-                chunks.push(value);
-                totalLen += value.length;
+                if (done) break; chunks.push(value); totalLen += value.length;
               }
               const pixelData = new Uint8Array(totalLen);
               let off = 0;
               for (const c of chunks) { pixelData.set(c, off); off += c.length; }
               this._parsePixelData(pixelData);
               return true;
-            } catch(e) {
-              console.warn('Snapshot decompression failed:', e);
-              return false;
-            }
+            } catch(e) { console.warn('Snapshot decompression failed:', e); return false; }
           },
 
           _parsePixelData(data) {
-            // 格式: x(u16-le) + y(u16-le) + color(u32-le) = 8 bytes/record
             const stride = 8;
             const count = Math.floor(data.length / stride);
             const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-            // 重置时间戳和userId
-            this._timestamps.fill(0);
-            this._userIds.clear();
-            // 重置为白色
+            this._timestamps.fill(0); this._userIds.clear();
             for (let i = 0; i < this._data.length; i += 4) {
               this._data[i] = 255; this._data[i+1] = 255;
               this._data[i+2] = 255; this._data[i+3] = 255;
@@ -442,10 +397,8 @@
                 const g = (color >> 8) & 0xff;
                 const b = (color >> 16) & 0xff;
                 const p = idx * 4;
-                this._data[p] = r;
-                this._data[p+1] = g;
-                this._data[p+2] = b;
-                this._data[p+3] = 255;
+                this._data[p] = r; this._data[p+1] = g;
+                this._data[p+2] = b; this._data[p+3] = 255;
                 this._timestamps[idx] = ts;
                 if (!(r === 255 && g === 255 && b === 255)) {
                   this._userIds.set(idx, 'server');
@@ -455,11 +408,7 @@
             this._dirty = true;
           },
 
-          // 重置到全白
-          reset() {
-            this._init();
-          },
-
+          reset() { this._init(); },
           dirty_count() { return this._dirty ? this._userIds.size : 0; },
 
           getPixelInfo(x, y) {
@@ -467,9 +416,7 @@
             const idx = this._idx(x, y);
             const p = idx * 4;
             return {
-              r: this._data[p],
-              g: this._data[p+1],
-              b: this._data[p+2],
+              r: this._data[p], g: this._data[p+1], b: this._data[p+2],
               ts: this._timestamps[idx],
               userId: this._userIds.get(idx) || ''
             };
@@ -479,16 +426,13 @@
         console.log('[Render] Using CRDT LWW canvas renderer');
       }
 
-      // 创建同步客户端
-      const client = new PixelSyncClient(renderer, 'main', {
+      const client = new PixelSyncClient(renderer, initialRoom, {
         host: window.location.host,
         useSSL: window.location.protocol === 'https:'
       });
-
       client.attachCanvas(ctx, canvas);
       client.connect();
 
-      // UI 状态
       const state = {
         color: '#22c55e',
         brushSize: 1,
@@ -498,7 +442,14 @@
         lastY: -1,
         fillStartX: 0,
         fillStartY: 0,
-        zoom: 1
+        zoom: 1,
+        // 选区
+        selDragging: false,
+        selStartX: 0, selStartY: 0,
+        selEndX: 0, selEndY: 0,
+        selActive: false,
+        clipboard: null,  // [{x,y,color}]
+        movePending: null  // [{x,y,color}] 等待移动确认
       };
 
       // === 工具选择 ===
@@ -507,6 +458,8 @@
           document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           state.tool = btn.dataset.tool;
+          cancelSelection();
+          canvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
         });
       });
 
@@ -529,12 +482,52 @@
         const rect = canvas.getBoundingClientRect();
         const scaleX = canvas.width / rect.width;
         const scaleY = canvas.height / rect.height;
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
         return {
-          x: Math.floor((clientX - rect.left) * scaleX),
-          y: Math.floor((clientY - rect.top) * scaleY)
+          x: Math.floor((cx - rect.left) * scaleX),
+          y: Math.floor((cy - rect.top) * scaleY)
         };
+      }
+
+      // === 选区 ===
+      const selOverlay = document.getElementById('selection-overlay');
+      const selActions = document.getElementById('sel-actions');
+      const wrapper = document.getElementById('canvas-wrapper');
+
+      function cancelSelection() {
+        state.selActive = false;
+        state.selDragging = false;
+        state.movePending = null;
+        selOverlay.style.display = 'none';
+        selActions.style.display = 'none';
+      }
+
+      function updateSelOverlay(x1, y1, x2, y2) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width / canvas.width;
+        const scaleY = rect.height / canvas.height;
+        const sx = Math.min(x1, x2) * scaleX;
+        const sy = Math.min(y1, y2) * scaleY;
+        const sw = Math.abs(x2 - x1) * scaleX;
+        const sh = Math.abs(y2 - y1) * scaleY;
+        selOverlay.style.display = 'block';
+        selOverlay.style.left = sx + 'px';
+        selOverlay.style.top = sy + 'px';
+        selOverlay.style.width = sw + 'px';
+        selOverlay.style.height = sh + 'px';
+      }
+
+      function showSelActions(x1, y1, x2, y2) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width / canvas.width;
+        const scaleY = rect.height / canvas.height;
+        const ax = Math.max(x1, x2) * scaleX + 8;
+        const ay = Math.min(y1, y2) * scaleY;
+        selActions.style.display = 'flex';
+        selActions.style.left = ax + 'px';
+        selActions.style.top = ay + 'px';
+        selActions.style.flexDirection = 'column';
       }
 
       // === 绘制逻辑 ===
@@ -578,6 +571,13 @@
         } else if (state.tool === 'fill') {
           state.fillStartX = pos.x;
           state.fillStartY = pos.y;
+        } else if (state.tool === 'select') {
+          cancelSelection();
+          state.selDragging = true;
+          state.selStartX = pos.x;
+          state.selStartY = pos.y;
+          state.selEndX = pos.x;
+          state.selEndY = pos.y;
         }
         e.preventDefault();
       });
@@ -590,6 +590,10 @@
           drawLine(state.lastX, state.lastY, pos.x, pos.y);
           state.lastX = pos.x;
           state.lastY = pos.y;
+        } else if (state.selDragging && state.tool === 'select') {
+          state.selEndX = pos.x;
+          state.selEndY = pos.y;
+          updateSelOverlay(state.selStartX, state.selStartY, state.selEndX, state.selEndY);
         }
       });
 
@@ -598,28 +602,35 @@
         const pos = getCanvasPos(e);
 
         if (state.tool === 'fill') {
-          client.fillRect(
-            state.fillStartX, state.fillStartY,
-            pos.x, pos.y,
-            state.color
-          );
+          client.fillRect(state.fillStartX, state.fillStartY, pos.x, pos.y, state.color);
+        } else if (state.tool === 'select' && state.selDragging) {
+          state.selEndX = pos.x;
+          state.selEndY = pos.y;
+          state.selDragging = false;
+          const sx = Math.min(state.selStartX, state.selEndX);
+          const sy = Math.min(state.selStartY, state.selEndY);
+          const ex = Math.max(state.selStartX, state.selEndX);
+          const ey = Math.max(state.selStartY, state.selEndY);
+          if (ex - sx > 1 && ey - sy > 1) {
+            state.selActive = true;
+            updateSelOverlay(sx, sy, ex, ey);
+            showSelActions(sx, sy, ex, ey);
+          } else {
+            cancelSelection();
+          }
         }
 
         state.drawing = false;
       });
 
       canvas.addEventListener('mouseleave', () => {
-        if (state.drawing && state.tool === 'pen') {
-          state.drawing = false;
-        }
+        if (state.drawing && state.tool === 'pen') state.drawing = false;
       });
 
-      // === 触摸支持 ===
+      // 触摸支持
       canvas.addEventListener('touchstart', e => {
         const pos = getCanvasPos(e);
-        state.drawing = true;
-        state.lastX = pos.x;
-        state.lastY = pos.y;
+        state.drawing = true; state.lastX = pos.x; state.lastY = pos.y;
         if (state.tool === 'pen') drawPixel(pos.x, pos.y);
         e.preventDefault();
       });
@@ -629,26 +640,89 @@
         coordsEl.textContent = `X: ${pos.x}  Y: ${pos.y}`;
         if (state.tool === 'pen') {
           drawLine(state.lastX, state.lastY, pos.x, pos.y);
-          state.lastX = pos.x;
-          state.lastY = pos.y;
+          state.lastX = pos.x; state.lastY = pos.y;
         }
         e.preventDefault();
       });
       canvas.addEventListener('touchend', () => { state.drawing = false; });
 
+      // === 选区操作 ===
+      document.getElementById('sel-copy').addEventListener('click', () => {
+        const sx = Math.min(state.selStartX, state.selEndX);
+        const sy = Math.min(state.selStartY, state.selEndY);
+        const ex = Math.max(state.selStartX, state.selEndX);
+        const ey = Math.max(state.selStartY, state.selEndY);
+        state.clipboard = client.readRegion(sx, sy, ex, ey);
+        toast(`已复制 ${state.clipboard.length} 个像素`, 'success');
+      });
+
+      document.getElementById('sel-move').addEventListener('click', () => {
+        const sx = Math.min(state.selStartX, state.selEndX);
+        const sy = Math.min(state.selStartY, state.selEndY);
+        const ex = Math.max(state.selStartX, state.selEndX);
+        const ey = Math.max(state.selStartY, state.selEndY);
+        state.movePending = client.readRegion(sx, sy, ex, ey);
+        toast('选区已准备移动，在新位置点击确认', 'info');
+        canvas.style.cursor = 'move';
+        // 等待用户点击目标位置
+        const handler = function moveHandler(e) {
+          const pos = getCanvasPos(e);
+          const dx = pos.x - sx;
+          const dy = pos.y - sy;
+          const count = client.moveRegion(state.movePending, dx, dy);
+          toast(`已移动 ${count} 个像素操作`, 'success');
+          state.movePending = null;
+          cancelSelection();
+          canvas.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+          canvas.removeEventListener('click', moveHandler);
+        };
+        canvas.addEventListener('click', handler);
+      });
+
+      document.getElementById('sel-paste').addEventListener('click', () => {
+        if (!state.clipboard || state.clipboard.length === 0) {
+          toast('剪贴板为空，先复制一个区域', 'warning');
+          return;
+        }
+        const cx = Math.min(state.selStartX, state.selEndX);
+        const cy = Math.min(state.selStartY, state.selEndY);
+        const srcOriginX = Math.min(...state.clipboard.map(p => p.x));
+        const srcOriginY = Math.min(...state.clipboard.map(p => p.y));
+        const dx = cx - srcOriginX;
+        const dy = cy - srcOriginY;
+        const count = client.pasteRegion(state.clipboard, dx, dy);
+        toast(`已粘贴 ${count} 个像素`, 'success');
+        cancelSelection();
+      });
+
+      document.getElementById('sel-cancel').addEventListener('click', () => {
+        cancelSelection();
+      });
+
+      // === 撤销/重做 ===
+      const undoBtn = document.getElementById('undo-btn');
+      const redoBtn = document.getElementById('redo-btn');
+      undoBtn.addEventListener('click', () => {
+        if (client.undo()) toast('已撤销', 'info');
+      });
+      redoBtn.addEventListener('click', () => {
+        if (client.redo()) toast('已重做', 'info');
+      });
+      // 键盘快捷键
+      document.addEventListener('keydown', e => {
+        if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undoBtn.click(); }
+        if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redoBtn.click(); }
+      });
+
       // === 缩放 ===
-      const wrapper = document.getElementById('canvas-wrapper');
       document.getElementById('zoom-in').addEventListener('click', () => {
-        state.zoom = Math.min(state.zoom * 1.5, 8);
-        updateZoom();
+        state.zoom = Math.min(state.zoom * 1.5, 8); updateZoom();
       });
       document.getElementById('zoom-out').addEventListener('click', () => {
-        state.zoom = Math.max(state.zoom / 1.5, 0.25);
-        updateZoom();
+        state.zoom = Math.max(state.zoom / 1.5, 0.25); updateZoom();
       });
       document.getElementById('zoom-reset').addEventListener('click', () => {
-        state.zoom = 1;
-        updateZoom();
+        state.zoom = 1; updateZoom();
       });
       function updateZoom() {
         const w = 1000 * state.zoom;
@@ -656,22 +730,100 @@
         wrapper.style.height = w + 'px';
         canvas.style.width = w + 'px';
         canvas.style.height = w + 'px';
+        if (state.selActive) {
+          updateSelOverlay(state.selStartX, state.selStartY, state.selEndX, state.selEndY);
+        }
       }
 
       // === 清空本地 ===
       document.getElementById('clear-btn').addEventListener('click', () => {
         if (confirm('确定清空本地画布？（不会影响其他人，刷新后会恢复）')) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, 1000, 1000);
+          if (renderer.reset) renderer.reset();
           toast('已清空本地视图', 'info');
         }
       });
 
-      // === 重连 ===
+      // === 重连 (立即显示连接中) ===
       document.getElementById('reconnect-btn').addEventListener('click', () => {
         client.disconnect();
-        setTimeout(() => client.connect(), 300);
+        // 立即设置为连接中状态，不要等connect()
+        const statusEl = document.getElementById('conn-status');
+        statusEl.className = 'status-badge connecting';
+        statusEl.innerHTML = '<span class="status-dot"></span>连接中...';
+        // 短暂延迟后连接，确保旧连接完全关闭
+        setTimeout(() => client.connect(), 100);
       });
+
+      // === 房间管理 ===
+      const roomPanel = document.getElementById('room-panel');
+      document.getElementById('room-btn').addEventListener('click', () => {
+        refreshRoomList();
+        roomPanel.classList.add('open');
+      });
+      document.getElementById('room-close').addEventListener('click', () => {
+        roomPanel.classList.remove('open');
+      });
+      document.getElementById('room-create').addEventListener('click', () => {
+        const newId = client.createRoom();
+        toast(`已创建新房间: ${newId}`, 'success');
+        refreshRoomList();
+        updateCurrentRoom();
+      });
+      document.getElementById('room-share').addEventListener('click', () => {
+        const link = client.getShareLink();
+        navigator.clipboard.writeText(link).then(() => {
+          toast('分享链接已复制到剪贴板', 'success');
+        }).catch(() => {
+          prompt('复制以下链接分享:', link);
+        });
+      });
+      document.getElementById('room-join').addEventListener('click', () => {
+        const input = document.getElementById('room-input');
+        const roomId = input.value.trim();
+        if (!roomId) { toast('请输入房间ID', 'warning'); return; }
+        client.switchRoom(roomId);
+        toast(`已切换到房间: ${roomId}`, 'success');
+        refreshRoomList();
+        updateCurrentRoom();
+        roomPanel.classList.remove('open');
+        input.value = '';
+        // 更新URL
+        const url = new URL(window.location);
+        url.searchParams.set('room', roomId);
+        window.history.replaceState({}, '', url);
+      });
+      document.getElementById('room-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('room-join').click();
+      });
+
+      function refreshRoomList() {
+        const listEl = document.getElementById('room-list');
+        const rooms = client.getRecentRooms();
+        listEl.innerHTML = '';
+        for (const room of rooms) {
+          const item = document.createElement('div');
+          item.className = 'room-item' + (room.id === client.canvasId ? ' current' : '');
+          const timeStr = new Date(room.ts).toLocaleString();
+          item.innerHTML = `<div class="room-id">${room.id}</div><div class="room-time">${timeStr}</div>`;
+          item.addEventListener('click', () => {
+            if (room.id === client.canvasId) return;
+            client.switchRoom(room.id);
+            toast(`已切换到房间: ${room.id}`, 'success');
+            refreshRoomList();
+            updateCurrentRoom();
+            roomPanel.classList.remove('open');
+            const url = new URL(window.location);
+            url.searchParams.set('room', room.id);
+            window.history.replaceState({}, '', url);
+          });
+          listEl.appendChild(item);
+        }
+      }
+
+      function updateCurrentRoom() {
+        document.getElementById('current-room-id').textContent = client.canvasId;
+      }
+      updateCurrentRoom();
 
       // === 状态显示 ===
       const statusEl = document.getElementById('conn-status');
@@ -688,20 +840,19 @@
 
       client.onReady(data => {
         userIdEl.textContent = data.user_id || client.userId;
+        updateCurrentRoom();
         toast('已连接到协作房间', 'success');
       });
 
-      client.onPixelUpdate(n => {
-        // 已在渲染循环中处理
-      });
-
-      // PPS + pending 计数器
       client.startPpsCounter(n => { ppsEl.textContent = n; });
+
       setInterval(() => {
         const stats = client.getStats();
         pendingEl.textContent = stats.pendingOps;
         userCountEl.textContent = stats.userCount || 0;
-      }, 500);
+        undoBtn.disabled = !stats.undoCount;
+        redoBtn.disabled = !stats.redoCount;
+      }, 200);
 
       // === 消息提示 ===
       const toastContainer = document.getElementById('toast-container');
@@ -727,7 +878,6 @@
         toast(msg, 'warning', 5000);
       });
 
-      // 暴露给调试
       window.__canvas = { client, state, renderer };
       console.log('[App] Pixel canvas ready. Use __canvas for debugging.');
     })();
