@@ -110,12 +110,7 @@ defmodule PixelCanvas.Canvas.PixelCRDT do
       op.timestamp > current.timestamp -> true
       op.timestamp < current.timestamp -> false
       true ->
-        op.version = current.version + 1
-        if op.version > current.version do
-          true
-        else
-          op.user_id > current.user_id
-        end
+        op.user_id > current.user_id
     end
   end
 

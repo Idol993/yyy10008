@@ -4,8 +4,18 @@ defmodule PixelCanvasWeb.Endpoint do
   @session_options [
     store: :cookie,
     key: "_pixel_canvas_key",
-    signing_salt: "pixel_canvas_signing_salt"
+    signing_salt: "pixel_canvas_signing_salt_change_me"
   ]
+
+  socket "/socket", PixelCanvasWeb.UserSocket,
+    websocket: [timeout: 45_000, max_frame_size: 65_536],
+    longpoll: false
+
+  plug Plug.Static,
+    at: "/",
+    from: :pixel_canvas,
+    gzip: false,
+    only: ~w(index.html app.js pixel_renderer.js pixel_renderer_bg.wasm favicon.ico robots.txt)
 
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
@@ -21,7 +31,7 @@ defmodule PixelCanvasWeb.Endpoint do
 
   plug CORSPlug,
     origin: ["*"],
-    methods: ["GET", "POST", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     headers: ["Authorization", "Content-Type", "Accept", "Origin", "User-Agent"]
 
   plug PixelCanvasWeb.Router

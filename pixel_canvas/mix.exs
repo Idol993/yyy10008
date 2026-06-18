@@ -5,11 +5,9 @@ defmodule PixelCanvas.MixProject do
     [
       app: :pixel_canvas,
       version: "0.1.0",
-      elixir: "~> 1.15",
+      elixir: "~> 1.14",
       elixirc_paths: elixirc_paths(Mix.env()),
-      compilers: Mix.compilers(),
       start_permanent: Mix.env() == :prod,
-      aliases: aliases(),
       deps: deps()
     ]
   end
@@ -17,7 +15,7 @@ defmodule PixelCanvas.MixProject do
   def application do
     [
       mod: {PixelCanvas.Application, []},
-      extra_applications: [:logger, :runtime_tools, :crypto]
+      extra_applications: [:logger, :runtime_tools]
     ]
   end
 
@@ -26,24 +24,10 @@ defmodule PixelCanvas.MixProject do
 
   defp deps do
     [
-      {:phoenix, "~> 1.7.0"},
-      {:phoenix_live_dashboard, "~> 0.8"},
-      {:telemetry_metrics, "~> 1.0"},
-      {:telemetry_poller, "~> 1.0"},
+      {:phoenix, "~> 1.7"},
       {:jason, "~> 1.4"},
       {:plug_cowboy, "~> 2.6"},
-      {:cors_plug, "~> 3.0"},
-      {:hammer, "~> 6.1"},
-      {:hammer_backend_ets, "~> 6.1"},
-      {:libcluster, "~> 3.3"},
-      {:horde, "~> 0.8"}
-    ]
-  end
-
-  defp aliases do
-    [
-      setup: ["deps.get"],
-      test: ["test"]
+      {:cors_plug, "~> 3.0"}
     ]
   end
 end

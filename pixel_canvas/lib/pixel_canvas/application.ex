@@ -5,15 +5,10 @@ defmodule PixelCanvas.Application do
 
   @impl true
   def start(_type, _args) do
-    topologies = Application.get_env(:libcluster, :topologies, [])
-
     children = [
-      {Horde.Registry, [name: PixelCanvas.Registry, keys: :unique, members: :auto]},
-      {Cluster.Supervisor, [topologies, [name: PixelCanvas.ClusterSupervisor]]},
-      {TelemetryPoller, [period: 10_000]},
-      PixelCanvasWeb.Telemetry,
+      {Registry, keys: :unique, name: PixelCanvas.CanvasRegistry},
+      {PixelCanvas.Canvas.StateSupervisor, []},
       {Phoenix.PubSub, name: PixelCanvas.PubSub},
-      PixelCanvas.Canvas.StateSupervisor,
       PixelCanvas.Canvas.RateLimiter,
       PixelCanvasWeb.Endpoint
     ]

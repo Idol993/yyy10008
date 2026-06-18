@@ -15,7 +15,6 @@ defmodule PixelCanvasWeb.Router do
 
   scope "/", PixelCanvasWeb do
     pipe_through :browser
-
     get "/", PageController, :index
   end
 
@@ -27,20 +26,5 @@ defmodule PixelCanvasWeb.Router do
     get "/canvas/:id/history", CanvasController, :history
     post "/canvas/:id/rollback", CanvasController, :rollback
     get "/stats", StatsController, :index
-  end
-
-  defmodule UserSocket do
-    use Phoenix.Socket
-
-    channel "canvas:*", PixelCanvasWeb.CanvasChannel
-
-    @impl true
-    def connect(_params, socket, _connect_info) do
-      user_id = :crypto.strong_rand_bytes(16) |> Base.encode16(case: :lower)
-      {:ok, assign(socket, :user_id, user_id)}
-    end
-
-    @impl true
-    def id(_socket), do: nil
   end
 end

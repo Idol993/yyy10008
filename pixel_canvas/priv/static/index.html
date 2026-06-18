@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>协作像素画板 - Collaborative Pixel Canvas</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    h1 {
+      font-size: 20px;
+      margin-bottom: 12px;
+      color: #4ade80;
+      font-weight: 600;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 12px 16px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 1040px;
+    }
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      border-right: 1px solid #334155;
+    }
+    .tool-group:last-child { border-right: none; }
+    .tool-group label { font-size: 13px; color: #94a3b8; }
+    #color-picker {
+      width: 36px; height: 36px;
+      border: 2px solid #475569;
+      border-radius: 6px;
+      background: none;
+      cursor: pointer;
+      padding: 2px;
+    }
+    #brush-size { width: 90px; }
+    .tool-btn {
+      padding: 6px 14px;
+      background: #334155;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tool-btn:hover { background: #475569; }
+    .tool-btn.active {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #fff;
+    }
+    .tool-btn.danger {
+      background: #7f1d1d;
+      border-color: #991b1b;
+      color: #fecaca;
+    }
+    .tool-btn.danger:hover { background: #991b1b; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .status-badge.online { background: #064e3b; color: #6ee7b7; }
+    .status-badge.offline { background: #7f1d1d; color: #fca5a5; }
+    .status-badge.connecting { background: #713f12; color: #fcd34d; }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .stat-item {
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 4px 8px;
+      background: #0f172a;
+      border-radius: 6px;
+    }
+    .stat-item b { color: #e2e8f0; font-weight: 600; }
+    #canvas-wrapper {
+      position: relative;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      max-width: 100%;
+      touch-action: none;
+    }
+    #pixel-canvas {
+      display: block;
+      cursor: crosshair;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    #canvas-wrapper.zoom-2x #pixel-canvas {
+      width: 1000px;
+      height: 1000px;
+    }
+    .zoom-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 4px;
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+    .zoom-btn {
+      width: 32px; height: 32px;
+      background: #334155;
+      color: #e2e8f0;
+      border: none;
+      border-radius: 4px;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .zoom-btn:hover { background: #475569; }
+    .coordinates {
+      position: absolute;
+      top: 12px; left: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: monospace;
+      color: #6ee7b7;
+      pointer-events: none;
+    }
+    .toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      padding: 10px 16px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-left: 4px solid #3b82f6;
+      border-radius: 8px;
+      font-size: 13px;
+      animation: slideIn 0.3s ease;
+      max-width: 320px;
+    }
+    .toast.warning { border-left-color: #f59e0b; }
+    .toast.error { border-left-color: #ef4444; }
+    .toast.success { border-left-color: #22c55e; }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .user-info {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .user-info span {
+      color: #6ee7b7;
+      font-family: monospace;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎨 协作像素画板 · Collaborative Pixel Canvas (1000×1000)</h1>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <label>颜色</label>
+      <input type="color" id="color-picker" value="#22c55e">
+    </div>
+
+    <div class="tool-group">
+      <label>画笔</label>
+      <input type="range" id="brush-size" min="1" max="20" value="1">
+      <span id="brush-value" style="font-size:12px; color:#6ee7b7; min-width:22px;">1</span>
+    </div>
+
+    <div class="tool-group">
+      <button class="tool-btn active" data-tool="pen">✏️ 画笔</button>
+      <button class="tool-btn" data-tool="fill">⬜ 填充矩形</button>
+    </div>
+
+    <div class="tool-group">
+      <span id="conn-status" class="status-badge offline">
+        <span class="status-dot"></span>未连接
+      </span>
+    </div>
+
+    <div class="tool-group">
+      <div class="stat-item">在线 <b id="user-count">0</b></div>
+      <div class="stat-item">像素/s <b id="pps">0</b></div>
+      <div class="stat-item">待发 <b id="pending">0</b></div>
+    </div>
+
+    <div class="tool-group">
+      <button class="tool-btn danger" id="clear-btn">🧹 清空本地</button>
+      <button class="tool-btn" id="reconnect-btn">🔄 重连</button>
+    </div>
+
+    <div class="tool-group">
+      <div class="user-info">你的ID: <span id="user-id">--</span></div>
+    </div>
+  </div>
+
+  <div id="canvas-wrapper" style="width: 1000px; height: 1000px;">
+    <canvas id="pixel-canvas" width="1000" height="1000"></canvas>
+    <div class="coordinates" id="coords">X: --  Y: --</div>
+    <div class="zoom-controls">
+      <button class="zoom-btn" id="zoom-out">−</button>
+      <button class="zoom-btn" id="zoom-reset">1:1</button>
+      <button class="zoom-btn" id="zoom-in">+</button>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/app.js"></script>
+  <script src="/pixel_renderer.js"></script>
+  <script>
+    // 主入口 - 页面加载完成后自动启动
+    (async function() {
+      const canvas = document.getElementById('pixel-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // 初始化为白色
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 等待 WASM 或 JS fallback 就绪
+      let renderer;
+      if (window.PixelCanvasJS) {
+        renderer = new PixelCanvasJS();
+        console.log('[Render] Using JS renderer (fallback)');
+      } else {
+        renderer = {
+          _data: new Uint8ClampedArray(1000 * 1000 * 4),
+          _dirty: true,
+          set_pixel(x, y, color, ts) {
+            const idx = (y * 1000 + x) * 4;
+            const c = this._parseColor(color);
+            this._data[idx] = c[0];
+            this._data[idx+1] = c[1];
+            this._data[idx+2] = c[2];
+            this._data[idx+3] = 255;
+            this._dirty = true;
+            return true;
+          },
+          apply_remote_op(x, y, color, ts, user) { return this.set_pixel(x, y, color, ts); },
+          fill_rect(x1, y1, x2, y2, color, ts) {
+            const sx = Math.min(x1, x2), sy = Math.min(y1, y2);
+            const ex = Math.max(x1, x2), ey = Math.max(y1, y2);
+            let count = 0;
+            for (let y = sy; y < ey && y < 1000; y++) {
+              for (let x = sx; x < ex && x < 1000; x++) {
+                this.set_pixel(x, y, color, ts);
+                count++;
+              }
+            }
+            return count;
+          },
+          render(ctx2d) {
+            if (!this._dirty) return 0;
+            const imgData = new ImageData(this._data, 1000, 1000);
+            ctx2d.putImageData(imgData, 0, 0);
+            this._dirty = false;
+            return 1;
+          },
+          _parseColor(hex) {
+            const h = hex.replace('#', '');
+            return [
+              parseInt(h.substring(0,2), 16),
+              parseInt(h.substring(2,4), 16),
+              parseInt(h.substring(4,6), 16)
+            ];
+          },
+          load_full_snapshot(pixels) {
+            if (pixels.length >= this._data.length) {
+              this._data.set(pixels);
+              this._dirty = true;
+            }
+          },
+          async load_compressed_snapshot(compressedUint8) {
+            try {
+              const blob = new Blob([compressedUint8], { type: 'application/zlib' });
+              const ds = new DecompressionStream('deflate');
+              const decompressedStream = blob.stream().pipeThrough(ds);
+              const reader = decompressedStream.getReader();
+              const chunks = [];
+              let totalLen = 0;
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                totalLen += value.length;
+              }
+              const pixelData = new Uint8Array(totalLen);
+              let offset = 0;
+              for (const chunk of chunks) {
+                pixelData.set(chunk, offset);
+                offset += chunk.length;
+              }
+              this._parsePixelData(pixelData);
+              return true;
+            } catch(e) {
+              console.warn('Decompression failed:', e);
+              return false;
+            }
+          },
+          _parsePixelData(data) {
+            const recordSize = 10; // 2 + 2 + 4 + 2 (wait, 2+2+4 = 8 actually)
+            // Actually: x: u16-le (2), y: u16-le (2), color: u32-le (4) = 8 bytes per pixel
+            const stride = 8;
+            const count = Math.floor(data.length / stride);
+            const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+            for (let i = 0; i < count; i++) {
+              const off = i * stride;
+              const x = view.getUint16(off, true);
+              const y = view.getUint16(off + 2, true);
+              const color = view.getUint32(off + 4, true);
+              if (x >= 0 && x < 1000 && y >= 0 && y < 1000) {
+                const idx = (y * 1000 + x) * 4;
+                this._data[idx] = (color >> 0) & 0xff;     // R
+                this._data[idx+1] = (color >> 8) & 0xff;   // G
+                this._data[idx+2] = (color >> 16) & 0xff;  // B
+                this._data[idx+3] = 255;                    // A
+              }
+            }
+            this._dirty = true;
+          },
+          dirty_count() { return this._dirty ? 1000000 : 0; }
+        };
+        // 初始白色
+        const white = new Uint8ClampedArray(1000 * 1000 * 4);
+        for (let i = 0; i < white.length; i += 4) {
+          white[i] = 255; white[i+1] = 255; white[i+2] = 255; white[i+3] = 255;
+        }
+        renderer._data = white;
+        console.log('[Render] Using built-in canvas renderer');
+      }
+
+      // 创建同步客户端
+      const client = new PixelSyncClient(renderer, 'main', {
+        host: window.location.host,
+        useSSL: window.location.protocol === 'https:'
+      });
+
+      client.attachCanvas(ctx, canvas);
+      client.connect();
+
+      // UI 状态
+      const state = {
+        color: '#22c55e',
+        brushSize: 1,
+        tool: 'pen',
+        drawing: false,
+        lastX: -1,
+        lastY: -1,
+        fillStartX: 0,
+        fillStartY: 0,
+        zoom: 1
+      };
+
+      // === 工具选择 ===
+      document.querySelectorAll('[data-tool]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.tool = btn.dataset.tool;
+        });
+      });
+
+      // === 颜色选择 ===
+      const colorPicker = document.getElementById('color-picker');
+      colorPicker.addEventListener('input', e => { state.color = e.target.value; });
+      state.color = colorPicker.value;
+
+      // === 画笔大小 ===
+      const brushRange = document.getElementById('brush-size');
+      const brushVal = document.getElementById('brush-value');
+      brushRange.addEventListener('input', e => {
+        state.brushSize = parseInt(e.target.value);
+        brushVal.textContent = state.brushSize;
+      });
+
+      // === 坐标显示 ===
+      const coordsEl = document.getElementById('coords');
+      function getCanvasPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: Math.floor((clientX - rect.left) * scaleX),
+          y: Math.floor((clientY - rect.top) * scaleY)
+        };
+      }
+
+      // === 绘制逻辑 ===
+      function drawPixel(x, y) {
+        if (x < 0 || x >= 1000 || y < 0 || y >= 1000) return;
+        const size = state.brushSize;
+        const half = Math.floor(size / 2);
+        for (let dy = -half; dy < size - half; dy++) {
+          for (let dx = -half; dx < size - half; dx++) {
+            const px = x + dx, py = y + dy;
+            if (px >= 0 && px < 1000 && py >= 0 && py < 1000) {
+              client.drawPixel(px, py, state.color);
+            }
+          }
+        }
+      }
+
+      function drawLine(x0, y0, x1, y1) {
+        const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+        const sx = x0 < x1 ? 1 : -1;
+        const sy = y0 < y1 ? 1 : -1;
+        let err = dx - dy;
+        while (true) {
+          drawPixel(x0, y0);
+          if (x0 === x1 && y0 === y1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; x0 += sx; }
+          if (e2 < dx) { err += dx; y0 += sy; }
+        }
+      }
+
+      canvas.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        const pos = getCanvasPos(e);
+        state.drawing = true;
+        state.lastX = pos.x;
+        state.lastY = pos.y;
+
+        if (state.tool === 'pen') {
+          drawPixel(pos.x, pos.y);
+        } else if (state.tool === 'fill') {
+          state.fillStartX = pos.x;
+          state.fillStartY = pos.y;
+        }
+        e.preventDefault();
+      });
+
+      canvas.addEventListener('mousemove', e => {
+        const pos = getCanvasPos(e);
+        coordsEl.textContent = `X: ${pos.x}  Y: ${pos.y}`;
+
+        if (state.drawing && state.tool === 'pen') {
+          drawLine(state.lastX, state.lastY, pos.x, pos.y);
+          state.lastX = pos.x;
+          state.lastY = pos.y;
+        }
+      });
+
+      canvas.addEventListener('mouseup', e => {
+        if (!state.drawing) return;
+        const pos = getCanvasPos(e);
+
+        if (state.tool === 'fill') {
+          client.fillRect(
+            state.fillStartX, state.fillStartY,
+            pos.x, pos.y,
+            state.color
+          );
+        }
+
+        state.drawing = false;
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (state.drawing && state.tool === 'pen') {
+          state.drawing = false;
+        }
+      });
+
+      // === 触摸支持 ===
+      canvas.addEventListener('touchstart', e => {
+        const pos = getCanvasPos(e);
+        state.drawing = true;
+        state.lastX = pos.x;
+        state.lastY = pos.y;
+        if (state.tool === 'pen') drawPixel(pos.x, pos.y);
+        e.preventDefault();
+      });
+      canvas.addEventListener('touchmove', e => {
+        if (!state.drawing) return;
+        const pos = getCanvasPos(e);
+        coordsEl.textContent = `X: ${pos.x}  Y: ${pos.y}`;
+        if (state.tool === 'pen') {
+          drawLine(state.lastX, state.lastY, pos.x, pos.y);
+          state.lastX = pos.x;
+          state.lastY = pos.y;
+        }
+        e.preventDefault();
+      });
+      canvas.addEventListener('touchend', () => { state.drawing = false; });
+
+      // === 缩放 ===
+      const wrapper = document.getElementById('canvas-wrapper');
+      document.getElementById('zoom-in').addEventListener('click', () => {
+        state.zoom = Math.min(state.zoom * 1.5, 8);
+        updateZoom();
+      });
+      document.getElementById('zoom-out').addEventListener('click', () => {
+        state.zoom = Math.max(state.zoom / 1.5, 0.25);
+        updateZoom();
+      });
+      document.getElementById('zoom-reset').addEventListener('click', () => {
+        state.zoom = 1;
+        updateZoom();
+      });
+      function updateZoom() {
+        const w = 1000 * state.zoom;
+        wrapper.style.width = w + 'px';
+        wrapper.style.height = w + 'px';
+        canvas.style.width = w + 'px';
+        canvas.style.height = w + 'px';
+      }
+
+      // === 清空本地 ===
+      document.getElementById('clear-btn').addEventListener('click', () => {
+        if (confirm('确定清空本地画布？（不会影响其他人，刷新后会恢复）')) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 1000, 1000);
+          toast('已清空本地视图', 'info');
+        }
+      });
+
+      // === 重连 ===
+      document.getElementById('reconnect-btn').addEventListener('click', () => {
+        client.disconnect();
+        setTimeout(() => client.connect(), 300);
+      });
+
+      // === 状态显示 ===
+      const statusEl = document.getElementById('conn-status');
+      const userCountEl = document.getElementById('user-count');
+      const ppsEl = document.getElementById('pps');
+      const pendingEl = document.getElementById('pending');
+      const userIdEl = document.getElementById('user-id');
+
+      client.onStatusChange(s => {
+        statusEl.className = 'status-badge ' + s;
+        const texts = { online: '已连接', offline: '未连接', connecting: '连接中...' };
+        statusEl.innerHTML = `<span class="status-dot"></span>${texts[s] || s}`;
+      });
+
+      client.onReady(data => {
+        userIdEl.textContent = data.user_id || client.userId;
+        toast('已连接到协作房间', 'success');
+      });
+
+      client.onPixelUpdate(n => {
+        // 已在渲染循环中处理
+      });
+
+      // PPS + pending 计数器
+      client.startPpsCounter(n => { ppsEl.textContent = n; });
+      setInterval(() => {
+        const stats = client.getStats();
+        pendingEl.textContent = stats.pendingOps;
+        userCountEl.textContent = stats.userCount || 0;
+      }, 500);
+
+      // === 消息提示 ===
+      const toastContainer = document.getElementById('toast-container');
+      function toast(msg, type = 'info', duration = 3000) {
+        const el = document.createElement('div');
+        el.className = 'toast ' + type;
+        el.textContent = msg;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.3s';
+          setTimeout(() => el.remove(), 300);
+        }, duration);
+      }
+
+      client.onRateWarning = reason => {
+        toast(`⚠️ 操作被限制：${reason}`, 'warning', 4000);
+      };
+      client.onRollback = count => {
+        toast(`🔄 服务器回滚了 ${count} 个操作，正在重新同步...`, 'warning', 4000);
+      };
+
+      // 暴露给调试
+      window.__canvas = { client, state, renderer };
+      console.log('[App] Pixel canvas ready. Use __canvas for debugging.');
+    })();
+  </script>
+</body>
+</html>
