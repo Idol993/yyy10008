@@ -154,6 +154,71 @@ class OpQueue {
     this.inflight = [];
   }
 
+  // 根据服务器向量时钟确认操作：所有 VC 在 serverVC 之前的操作都标记为已确认
+  // 对于自己的操作，比较自己的 counter
+  confirmByServerVC(serverVC, userId) {
+    const confirmed = [];
+    const serverSeq = serverVC[userId] || 0;
+
+    // 检查 inflight
+    const stillInflight = [];
+    for (const op of this.inflight) {
+      const opSeq = op.vector_clock && op.vector_clock[userId] ? op.vector_clock[userId] : 0;
+      if (opSeq > 0 && opSeq <= serverSeq) {
+        op._state = 'confirmed';
+        this.history.push(op);
+        confirmed.push(op);
+      } else {
+        stillInflight.push(op);
+      }
+    }
+    this.inflight = stillInflight;
+
+    // 检查 pending (可能有些还没发但已经被服务器确认了)
+    const stillPending = [];
+    for (const op of this.pending) {
+      const opSeq = op.vector_clock && op.vector_clock[userId] ? op.vector_clock[userId] : 0;
+      if (opSeq > 0 && opSeq <= serverSeq) {
+        op._state = 'confirmed';
+        this.history.push(op);
+        confirmed.push(op);
+      } else {
+        stillPending.push(op);
+      }
+    }
+    this.pending = stillPending;
+
+    // 限制 history 大小
+    if (this.history.length > this.maxHistory) {
+      this.history = this.history.slice(-this.maxHistory);
+    }
+
+    return confirmed;
+  }
+
+  // 按用户删除操作 (用于回滚时清除对应用户的待发/在途)
+  removeByUser(userId) {
+    const removed = [];
+    const filterFn = op => {
+      if (op.user_id === userId) {
+        removed.push(op);
+        return false;
+      }
+      return true;
+    };
+    this.pending = this.pending.filter(filterFn);
+    this.inflight = this.inflight.filter(filterFn);
+    return removed;
+  }
+
+  // 清空所有待发送操作 (用于回滚后不再发送违规内容)
+  clearPending() {
+    const count = this.pending.length + this.inflight.length;
+    this.pending = [];
+    this.inflight = [];
+    return count;
+  }
+
   pendingCount() {
     return this.pending.length + this.inflight.length;
   }
@@ -287,17 +352,23 @@ class PixelSyncClient {
   }
 
   disconnect() {
-    this._destroyed = true;
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;
     }
+    this._destroyed = false;
+    this.channelJoined = false;
+    this.connected = false;
+    this._setStatus('offline');
     if (this.socket) {
       try { this.socket.close(); } catch {}
       this.socket = null;
     }
-    this.connected = false;
-    this.channelJoined = false;
+  }
+
+  destroy() {
+    this._destroyed = true;
+    this.disconnect();
   }
 
   _scheduleReconnect() {
@@ -351,7 +422,8 @@ class PixelSyncClient {
     const [joinRef, msgRef, topic, event, payload] = data;
 
     // --- Channel 加入成功 ---
-    if (event === 'phx_reply' && msgRef === this._joinRef && payload?.status === 'ok') {
+    const msgRefStr = String(msgRef);
+    if (event === 'phx_reply' && msgRefStr === this._joinRef && payload?.status === 'ok') {
       this.connected = true;
       this.channelJoined = true;
       this._setStatus('online');
@@ -369,12 +441,10 @@ class PixelSyncClient {
     }
 
     // --- 心跳回包 ---
-    if (event === 'phx_reply' && payload?.status === 'ok') {
-      if (this._pendingRefs.has(msgRef)) {
-        const pending = this._pendingRefs.get(msgRef);
-        if (pending.resolve) pending.resolve(payload.response);
-        this._pendingRefs.delete(msgRef);
-      }
+    if (event === 'phx_reply' && payload?.status === 'ok' && this._pendingRefs.has(msgRefStr)) {
+      const pending = this._pendingRefs.get(msgRefStr);
+      if (pending.resolve) pending.resolve(payload.response);
+      this._pendingRefs.delete(msgRefStr);
       return;
     }
 
@@ -403,22 +473,25 @@ class PixelSyncClient {
     }
 
     // --- draw_pixel / draw_batch 回包 ---
-    if (event === 'phx_reply' && payload && this._pendingRefs.has(msgRef)) {
-      const pending = this._pendingRefs.get(msgRef);
-      this._pendingRefs.delete(msgRef);
+    if (event === 'phx_reply' && payload && this._pendingRefs.has(msgRefStr)) {
+      const pending = this._pendingRefs.get(msgRefStr);
+      this._pendingRefs.delete(msgRefStr);
 
       if (payload.status === 'ok') {
-        // 确认操作
+        // 更新服务器VC，自动确认
+        if (payload.response && payload.response.vector_clock) {
+          this.serverVC.merge(payload.response.vector_clock);
+          this._confirmByServerVC();
+        }
+        // 也按opSeqs确认 (双重保险)
         if (pending.opSeqs && pending.opSeqs.length > 0) {
           for (const seq of pending.opSeqs) {
             this.opQueue.ack(seq);
           }
         }
-        if (payload.response && payload.response.vector_clock) {
-          this.serverVC.merge(payload.response.vector_clock);
-        }
       } else if (payload.status === 'error') {
         const reason = payload.response?.code || 'error';
+        console.warn(`[Sync] Server rejected ops: ${reason}`);
         if (pending.opSeqs && pending.opSeqs.length > 0) {
           const rejected = this.opQueue.nack(pending.opSeqs, reason);
           // 如果是被拒绝的操作, 本地画面需要回滚到一致状态
@@ -443,6 +516,7 @@ class PixelSyncClient {
     if (state.vector_clock) {
       this.serverVC.merge(state.vector_clock);
       this.vectorClock.merge(state.vector_clock);
+      this._confirmByServerVC();
     }
     if (state.stats) {
       this.userCount = state.stats.user_count || 0;
@@ -461,6 +535,15 @@ class PixelSyncClient {
     }
 
     this._triggerRender();
+  }
+
+  // 根据服务器VC自动确认操作
+  _confirmByServerVC() {
+    const confirmed = this.opQueue.confirmByServerVC(this.serverVC.clock, this.userId);
+    if (confirmed.length > 0) {
+      console.debug(`[Sync] Confirmed ${confirmed.length} ops by server VC`);
+    }
+    return confirmed.length;
   }
 
   _fetchFullSnapshot() {
@@ -589,7 +672,7 @@ class PixelSyncClient {
   _localApply(op) {
     const fn = this.renderer.set_pixel || this.renderer.setPixel;
     if (!fn) return false;
-    const result = fn.call(this.renderer, op.x, op.y, op.color, op.timestamp);
+    const result = fn.call(this.renderer, op.x, op.y, op.color, op.timestamp, op.user_id);
     if (result && this._ppsCb) this._ppsCount = (this._ppsCount || 0) + 1;
     return result;
   }
@@ -632,32 +715,41 @@ class PixelSyncClient {
       this._triggerRender();
     }
 
+    // 每次收到远程操作后都检查确认
+    this._confirmByServerVC();
+
     return { applied, skipped };
   }
 
   // --- 回滚处理 ---
   _handleRollback(payload) {
     const count = payload.count || 0;
-    console.warn(`[Sync] Server rollback: ${count} ops reverted`);
+    const rollbackUserId = payload.user_id;
+    const reason = payload.reason || 'server_rollback';
+    console.warn(`[Sync] Server rollback: ${count} ops reverted, user=${rollbackUserId}, reason=${reason}`);
+
+    // 清除待发队列中被回滚用户的操作 (避免继续发违规内容)
+    if (rollbackUserId) {
+      const removed = this.opQueue.removeByUser(rollbackUserId);
+      console.log(`[Sync] Removed ${removed.length} pending ops from rolled-back user`);
+    } else {
+      // 全量回滚，清空所有待发
+      this.opQueue.clearPending();
+    }
 
     // 通知上层
-    if (this._onRollback) this._onRollback(count);
+    if (this._onRollback) this._onRollback(count, rollbackUserId, reason);
 
-    // 重新拉取完整快照
+    // 重新拉取完整快照，恢复到服务器一致状态
     this._fetchFullSnapshot();
-
-    // 清空本地未确认的操作队列 (因为可能包含被回滚的)
-    // 将pending也清空，避免继续发送违规内容
-    // this.opQueue = new OpQueue(); // 可选: 不清空用户本地的待发
   }
 
   _rollbackLocalOps(rejectedOps) {
-    // 被服务器拒绝的操作 -> 本地撤销
-    console.log(`[Sync] Rolling back ${rejectedOps.length} rejected local ops`);
-
-    // 简单做法：重新拉取快照，保证一致
+    // 被服务器拒绝的操作 -> 本地撤销，重拉快照保证一致
+    console.log(`[Sync] Rolling back ${rejectedOps.length} rejected local ops, fetching fresh snapshot`);
+    if (this._onRollback) this._onRollback(rejectedOps.length, this.userId, 'rejected');
+    // 重新拉取快照，确保本地与服务器一致
     this._fetchFullSnapshot();
-
     // 同时刷新向量时钟为服务器版本
     // (实际应该用CRDT回滚，这里简化为重拉以保证最终一致)
   }

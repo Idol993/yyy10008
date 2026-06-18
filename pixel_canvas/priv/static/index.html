@@ -269,59 +269,135 @@
         renderer = new PixelCanvasJS();
         console.log('[Render] Using JS renderer (fallback)');
       } else {
+        // CRDT LWW 渲染器 - 每个像素存颜色+时间戳，裁决后才更新
         renderer = {
-          _data: new Uint8ClampedArray(1000 * 1000 * 4),
+          _data: null,          // Uint8ClampedArray - RGBA像素数据
+          _timestamps: null,    // Float64Array - 每个像素最后修改时间戳
+          _userIds: new Map(),  // Map<index, string> - 非白像素的userId
           _dirty: true,
-          set_pixel(x, y, color, ts) {
-            const idx = (y * 1000 + x) * 4;
-            const c = this._parseColor(color);
-            this._data[idx] = c[0];
-            this._data[idx+1] = c[1];
-            this._data[idx+2] = c[2];
-            this._data[idx+3] = 255;
+          _width: 1000,
+          _height: 1000,
+
+          _init() {
+            const size = this._width * this._height;
+            this._data = new Uint8ClampedArray(size * 4);
+            this._timestamps = new Float64Array(size);
+            // 初始全部白色
+            for (let i = 0; i < size; i++) {
+              const idx = i * 4;
+              this._data[idx] = 255;
+              this._data[idx+1] = 255;
+              this._data[idx+2] = 255;
+              this._data[idx+3] = 255;
+              this._timestamps[i] = 0;
+            }
+            this._userIds.clear();
             this._dirty = true;
+          },
+
+          _idx(x, y) { return y * this._width + x; },
+
+          // LWW 裁决: 新时间戳赢，时间戳相同则 user_id 字典序大的赢
+          _shouldApply(idx, ts, userId) {
+            const curTs = this._timestamps[idx];
+            if (ts > curTs) return true;
+            if (ts < curTs) return false;
+            // 时间戳相同 -> user_id 字典序大的赢
+            const curUid = this._userIds.get(idx) || '';
+            return userId > curUid;
+          },
+
+          _applyPixel(idx, colorRgb, ts, userId) {
+            this._timestamps[idx] = ts;
+            const p = idx * 4;
+            this._data[p] = colorRgb[0];
+            this._data[p+1] = colorRgb[1];
+            this._data[p+2] = colorRgb[2];
+            this._data[p+3] = 255;
+            if (colorRgb[0] === 255 && colorRgb[1] === 255 && colorRgb[2] === 255) {
+              this._userIds.delete(idx);
+            } else {
+              this._userIds.set(idx, userId);
+            }
+            this._dirty = true;
+          },
+
+          set_pixel(x, y, color, ts, userId) {
+            if (x < 0 || x >= this._width || y < 0 || y >= this._height) return false;
+            const idx = this._idx(x, y);
+            const uid = userId || 'local';
+            const timestamp = ts || Date.now();
+            if (!this._shouldApply(idx, timestamp, uid)) return false;
+            const rgb = this._parseColor(color);
+            this._applyPixel(idx, rgb, timestamp, uid);
             return true;
           },
-          apply_remote_op(x, y, color, ts, user) { return this.set_pixel(x, y, color, ts); },
-          fill_rect(x1, y1, x2, y2, color, ts) {
-            const sx = Math.min(x1, x2), sy = Math.min(y1, y2);
-            const ex = Math.max(x1, x2), ey = Math.max(y1, y2);
+
+          apply_remote_op(x, y, color, ts, userId) {
+            return this.set_pixel(x, y, color, ts, userId);
+          },
+
+          fill_rect(x1, y1, x2, y2, color, ts, userId) {
+            const sx = Math.max(0, Math.min(x1, x2));
+            const sy = Math.max(0, Math.min(y1, y2));
+            const ex = Math.min(this._width, Math.max(x1, x2));
+            const ey = Math.min(this._height, Math.max(y1, y2));
+            const rgb = this._parseColor(color);
+            const uid = userId || 'local';
+            const timestamp = ts || Date.now();
             let count = 0;
-            for (let y = sy; y < ey && y < 1000; y++) {
-              for (let x = sx; x < ex && x < 1000; x++) {
-                this.set_pixel(x, y, color, ts);
-                count++;
+            for (let y = sy; y < ey; y++) {
+              for (let x = sx; x < ex; x++) {
+                const idx = this._idx(x, y);
+                if (this._shouldApply(idx, timestamp, uid)) {
+                  this._applyPixel(idx, rgb, timestamp, uid);
+                  count++;
+                }
               }
             }
             return count;
           },
+
           render(ctx2d) {
             if (!this._dirty) return 0;
-            const imgData = new ImageData(this._data, 1000, 1000);
+            const imgData = new ImageData(this._data, this._width, this._height);
             ctx2d.putImageData(imgData, 0, 0);
             this._dirty = false;
-            return 1;
+            return this._userIds.size;
           },
+
           _parseColor(hex) {
-            const h = hex.replace('#', '');
+            const h = (hex || '#000').replace('#', '');
+            if (h.length === 3) {
+              return [
+                parseInt(h[0] + h[0], 16),
+                parseInt(h[1] + h[1], 16),
+                parseInt(h[2] + h[2], 16)
+              ];
+            }
             return [
-              parseInt(h.substring(0,2), 16),
-              parseInt(h.substring(2,4), 16),
-              parseInt(h.substring(4,6), 16)
+              parseInt(h.substring(0,2), 16) || 0,
+              parseInt(h.substring(2,4), 16) || 0,
+              parseInt(h.substring(4,6), 16) || 0
             ];
           },
+
           load_full_snapshot(pixels) {
-            if (pixels.length >= this._data.length) {
+            if (pixels && pixels.length >= this._data.length) {
               this._data.set(pixels);
+              this._timestamps.fill(0);
+              this._userIds.clear();
               this._dirty = true;
+              return true;
             }
+            return false;
           },
+
           async load_compressed_snapshot(compressedUint8) {
             try {
-              const blob = new Blob([compressedUint8], { type: 'application/zlib' });
               const ds = new DecompressionStream('deflate');
-              const decompressedStream = blob.stream().pipeThrough(ds);
-              const reader = decompressedStream.getReader();
+              const blob = new Blob([compressedUint8]);
+              const reader = blob.stream().pipeThrough(ds).getReader();
               const chunks = [];
               let totalLen = 0;
               while (true) {
@@ -331,48 +407,76 @@
                 totalLen += value.length;
               }
               const pixelData = new Uint8Array(totalLen);
-              let offset = 0;
-              for (const chunk of chunks) {
-                pixelData.set(chunk, offset);
-                offset += chunk.length;
-              }
+              let off = 0;
+              for (const c of chunks) { pixelData.set(c, off); off += c.length; }
               this._parsePixelData(pixelData);
               return true;
             } catch(e) {
-              console.warn('Decompression failed:', e);
+              console.warn('Snapshot decompression failed:', e);
               return false;
             }
           },
+
           _parsePixelData(data) {
-            const recordSize = 10; // 2 + 2 + 4 + 2 (wait, 2+2+4 = 8 actually)
-            // Actually: x: u16-le (2), y: u16-le (2), color: u32-le (4) = 8 bytes per pixel
+            // 格式: x(u16-le) + y(u16-le) + color(u32-le) = 8 bytes/record
             const stride = 8;
             const count = Math.floor(data.length / stride);
             const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+            // 重置时间戳和userId
+            this._timestamps.fill(0);
+            this._userIds.clear();
+            // 重置为白色
+            for (let i = 0; i < this._data.length; i += 4) {
+              this._data[i] = 255; this._data[i+1] = 255;
+              this._data[i+2] = 255; this._data[i+3] = 255;
+            }
+            const ts = Date.now();
             for (let i = 0; i < count; i++) {
               const off = i * stride;
               const x = view.getUint16(off, true);
               const y = view.getUint16(off + 2, true);
               const color = view.getUint32(off + 4, true);
-              if (x >= 0 && x < 1000 && y >= 0 && y < 1000) {
-                const idx = (y * 1000 + x) * 4;
-                this._data[idx] = (color >> 0) & 0xff;     // R
-                this._data[idx+1] = (color >> 8) & 0xff;   // G
-                this._data[idx+2] = (color >> 16) & 0xff;  // B
-                this._data[idx+3] = 255;                    // A
+              if (x >= 0 && x < this._width && y >= 0 && y < this._height) {
+                const idx = this._idx(x, y);
+                const r = (color >> 0) & 0xff;
+                const g = (color >> 8) & 0xff;
+                const b = (color >> 16) & 0xff;
+                const p = idx * 4;
+                this._data[p] = r;
+                this._data[p+1] = g;
+                this._data[p+2] = b;
+                this._data[p+3] = 255;
+                this._timestamps[idx] = ts;
+                if (!(r === 255 && g === 255 && b === 255)) {
+                  this._userIds.set(idx, 'server');
+                }
               }
             }
             this._dirty = true;
           },
-          dirty_count() { return this._dirty ? 1000000 : 0; }
+
+          // 重置到全白
+          reset() {
+            this._init();
+          },
+
+          dirty_count() { return this._dirty ? this._userIds.size : 0; },
+
+          getPixelInfo(x, y) {
+            if (x < 0 || x >= this._width || y < 0 || y >= this._height) return null;
+            const idx = this._idx(x, y);
+            const p = idx * 4;
+            return {
+              r: this._data[p],
+              g: this._data[p+1],
+              b: this._data[p+2],
+              ts: this._timestamps[idx],
+              userId: this._userIds.get(idx) || ''
+            };
+          }
         };
-        // 初始白色
-        const white = new Uint8ClampedArray(1000 * 1000 * 4);
-        for (let i = 0; i < white.length; i += 4) {
-          white[i] = 255; white[i+1] = 255; white[i+2] = 255; white[i+3] = 255;
-        }
-        renderer._data = white;
-        console.log('[Render] Using built-in canvas renderer');
+        renderer._init();
+        console.log('[Render] Using CRDT LWW canvas renderer');
       }
 
       // 创建同步客户端
@@ -613,12 +717,15 @@
         }, duration);
       }
 
-      client.onRateWarning = reason => {
+      client.onRateWarning(reason => {
         toast(`⚠️ 操作被限制：${reason}`, 'warning', 4000);
-      };
-      client.onRollback = count => {
-        toast(`🔄 服务器回滚了 ${count} 个操作，正在重新同步...`, 'warning', 4000);
-      };
+      });
+      client.onRollback((count, userId, reason) => {
+        const msg = userId
+          ? `🔄 用户 ${userId.substring(0, 8)} 的 ${count} 个操作被撤销：${reason}`
+          : `🔄 服务器回滚了 ${count} 个操作：${reason}`;
+        toast(msg, 'warning', 5000);
+      });
 
       // 暴露给调试
       window.__canvas = { client, state, renderer };
